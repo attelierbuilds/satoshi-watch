@@ -43,7 +43,7 @@ jobs:
         run: npm ci
         working-directory: desktop-electron
       - name: Build native installers
-        run: npx electron-builder ${{ matrix.target }} ${{ matrix.arches }}
+        run: npx electron-builder ${{ matrix.target }} ${{ matrix.arches }} --publish never
         working-directory: desktop-electron
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -51,7 +51,6 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Verify macOS code signing and notarization (when Apple credentials are configured)
         if: matrix.os == 'macos-latest' && env.APPLE_ID != ''
         shell: bash
