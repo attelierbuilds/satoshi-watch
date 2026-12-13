@@ -43,7 +43,13 @@ jobs:
         run: npm ci
         working-directory: desktop-electron
       - name: Build native installers
-        run: npx electron-builder ${{ matrix.target }} ${{ matrix.arches }} --publish never
+        shell: bash
+        run: |
+          if [ -z "${CSC_LINK:-}" ]; then
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
+          npx electron-builder ${{ matrix.target }} ${{ matrix.arches }} --publish never
         working-directory: desktop-electron
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
