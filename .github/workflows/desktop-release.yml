@@ -1,0 +1,91 @@
+name: Desktop Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: --mac
+            arches: --x64 --arm64
+          - os: windows-latest
+            target: --win
+            arches: --x64
+          - os: ubuntu-latest
+            target: --linux
+            arches: --x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+        with:
+          version: 10
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install workspace dependencies & build standalone desktop UI bundle
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build:desktop
+      - name: Install locked desktop runtime dependencies
+        run: npm ci
+        working-directory: desktop-electron
+      - name: Build native installers
+        run: npx electron-builder ${{ matrix.target }} ${{ matrix.arches }}
+        working-directory: desktop-electron
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify macOS code signing and notarization (when Apple credentials are configured)
+        if: matrix.os == 'macos-latest' && env.APPLE_ID != ''
+        shell: bash
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+        run: |
+          shopt -s nullglob
+          for dmg in desktop-electron/dist/*.dmg; do
+            xcrun stapler validate "$dmg"
+            spctl --assess --type open --context context:primary-signature --verbose "$dmg"
+          done
+      - name: Checksum artifacts
+        shell: bash
+        run: |
+          cd desktop-electron/dist
+          find . -maxdepth 1 -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*.exe' -o -name '*.AppImage' \) -print0 | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            desktop-electron/dist/*.dmg
+            desktop-electron/dist/*.zip
+            desktop-electron/dist/*.exe
+            desktop-electron/dist/*.AppImage
+            desktop-electron/dist/SHA256SUMS
+          if-no-files-found: error
+      - uses: softprops/action-gh-release@c95fe1489396fe8a9eb87c0abf8aa1b2ef237fc2 # v2.2.1
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: |
+            desktop-electron/dist/*.dmg
+            desktop-electron/dist/*.zip
+            desktop-electron/dist/*.exe
+            desktop-electron/dist/*.AppImage
+            desktop-electron/dist/SHA256SUMS
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

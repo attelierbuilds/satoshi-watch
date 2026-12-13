@@ -1,0 +1,36 @@
+{
+  "name": "workspace",
+  "version": "0.0.0",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
+    "build": "pnpm run typecheck && pnpm --filter @workspace/satoshi-watch run build && pnpm --filter @workspace/api-server run build && pnpm run build:desktop",
+    "build:desktop": "node scripts/build-desktop.mjs",
+    "start": "pnpm --filter @workspace/api-server run start",
+    "test": "node scripts/test.mjs",
+    "typecheck:libs": "tsc --build --force",
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
+  },
+  "private": true,
+  "dependencies": {
+    "@replit/connectors-sdk": "^0.7.0",
+    "stripe": "^23.3.0",
+    "stripe-replit-sync": "^1.0.0"
+  },
+  "devDependencies": {
+    "embedded-postgres": "19.0.0-beta.20",
+    "prettier": "^3.10.2",
+    "tsx": "catalog:",
+    "typescript": "~5.9.3"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss-selector-parser": ">=6.1.5",
+      "esbuild": ">=0.25.0"
+    }
+  }
+}

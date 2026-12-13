@@ -1,0 +1,58 @@
+{
+  "name": "satoshi-watch-desktop",
+  "productName": "Satoshi Watch",
+  "version": "1.0.0",
+  "description": "Non-custodial Bitcoin desktop companion with live price, fee ticker, and optional desktop fee notifications.",
+  "author": "Satoshi Watch",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "overrides": {
+    "glob": "14.0.6",
+    "tar": "8.1.8",
+    "@electron/universal": {
+      "minimatch": "11.0.12"
+    },
+    "app-builder-lib": {
+      "minimatch": "11.0.12"
+    }
+  },
+  "build": {
+    "appId": "watch.satoshi.desktop",
+    "productName": "Satoshi Watch",
+    "artifactName": "Satoshi-Watch-${version}-${os}-${arch}.${ext}",
+    "files": ["main.js", "local-server.js", "icon.png", "package.json", "app/**/*"],
+    "directories": { "output": "dist" },
+    "mac": {
+      "category": "public.app-category.finance",
+      "icon": "icon.png",
+      "darkModeSupport": true,
+      "target": ["dmg", "zip"],
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false
+    },
+    "win": {
+      "icon": "icon.png",
+      "target": ["nsis"]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "icon": "icon.png",
+      "category": "Finance",
+      "artifactName": "Satoshi-Watch-${version}-linux-x64.${ext}",
+      "target": ["AppImage"]
+    }
+  }
+}

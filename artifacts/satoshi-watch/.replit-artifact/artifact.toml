@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Satoshi Watch Web"
+description = "Full-width desktop web application for Satoshi Watch — pure-black OLED Bitcoin price & multi-exchange Coinbase Premium monitor, 24/7 PostgreSQL target alerts, objective cycle signals, next-3-block mempool & protocol heartbeat, watch-only on-chain UTXO stack with IRS §1091 Wash Sale & tax-loss harvesting (HIFO/FIFO/LIFO/SpecID + CSV export), Scenario & DCA modeler, and Stripe-gated desktop software license."
+version = "1.0.0"
+id = "artifacts/satoshi-watch"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19196
+
+[services.development]
+run = "pnpm --filter @workspace/satoshi-watch run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/satoshi-watch", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/satoshi-watch/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19196"
+BASE_PATH = "/"

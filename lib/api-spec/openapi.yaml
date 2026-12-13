@@ -1,0 +1,525 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Satoshi Watch Bitcoin API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: bitcoin
+    description: Live Bitcoin market, mempool, protocol, and address data
+  - name: stripe
+    description: Paid desktop software licensing via Stripe
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /readyz:
+    get:
+      operationId: readinessCheck
+      tags: [health]
+      summary: Readiness probe checking PostgreSQL, Stripe, alert monitor, and desktop artifact
+      responses:
+        "200":
+          description: Service ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessStatus"
+
+  /btc/snapshot:
+    get:
+      operationId: getBtcSnapshot
+      tags: [bitcoin]
+      summary: Live BTC spot snapshot
+      responses:
+        "200":
+          description: Live spot price and 24h/7d/30d/ATH metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BtcSnapshot"
+
+  /btc/chart:
+    get:
+      operationId: getBtcChart
+      tags: [bitcoin]
+      summary: Historical BTC chart series
+      parameters:
+        - name: timeframe
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ["1D", "7D", "30D", "90D", "1Y"]
+      responses:
+        "200":
+          description: Chart price points
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BtcChartResponse"
+
+  /btc/daily:
+    get:
+      operationId: getBtcDaily
+      tags: [bitcoin]
+      summary: Exact daily BTC closing prices for 200D SMA and RSI-14
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Daily closing prices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BtcDailyResponse"
+
+  /btc/sentiment:
+    get:
+      operationId: getBtcSentiment
+      tags: [bitcoin]
+      summary: Fear and Greed Index
+      responses:
+        "200":
+          description: Latest Fear & Greed reading
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BtcSentiment"
+
+  /btc/mempool:
+    get:
+      operationId: getBtcMempool
+      tags: [bitcoin]
+      summary: Live Mempool fees, backlog, block height, and next 3 projected blocks
+      responses:
+        "200":
+          description: Mempool telemetry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BtcMempoolResponse"
+
+  /btc/spread:
+    get:
+      operationId: getBtcSpread
+      tags: [bitcoin]
+      summary: Live multi-exchange BTC spot spread and Coinbase Premium Index
+      responses:
+        "200":
+          description: Multi-exchange prices and Coinbase Premium
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BtcSpreadResponse"
+
+  /btc/network:
+    get:
+      operationId: getBtcNetwork
+      tags: [bitcoin]
+      summary: Live Bitcoin Protocol Heartbeat (hashrate, difficulty adjustment, circulating supply)
+      responses:
+        "200":
+          description: Bitcoin protocol metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BtcNetworkResponse"
+
+  /btc/fx:
+    get:
+      operationId: getBtcFx
+      tags: [bitcoin]
+      summary: Live USD to EUR, GBP, CAD exchange rates
+      responses:
+        "200":
+          description: FX rates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BtcFxRates"
+
+  /btc/price-on-date:
+    get:
+      operationId: getBtcPriceOnDate
+      tags: [bitcoin]
+      summary: Historical BTC close price on a YYYY-MM-DD date
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Historical price on date
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BtcPriceOnDate"
+
+  /btc/address/{addr}:
+    get:
+      operationId: getBtcAddressBalance
+      tags: [bitcoin]
+      summary: Watch-only on-chain balance and UTXO count for a public Bitcoin address
+      parameters:
+        - name: addr
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: On-chain confirmed/unconfirmed balance and UTXO summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BtcAddressBalance"
+
+  /stripe/product:
+    get:
+      operationId: getDesktopProduct
+      tags: [stripe]
+      summary: Active Satoshi Watch Desktop product and price
+      responses:
+        "200":
+          description: Desktop product info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopProduct"
+
+  /stripe/license:
+    get:
+      operationId: getDesktopLicense
+      tags: [stripe]
+      summary: Verify whether the X-License-Key header owns an active paid desktop license
+      security:
+        - LicenseKeyHeader: []
+      responses:
+        "200":
+          description: License verification status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopLicenseStatus"
+
+  /stripe/recover:
+    post:
+      operationId: recoverDesktopLicense
+      tags: [stripe]
+      summary: Recover a license key using checkout email and Stripe session or payment intent ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecoverLicenseInput"
+      responses:
+        "200":
+          description: Recovered license key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoverLicenseResponse"
+
+  /download/desktop:
+    get:
+      operationId: downloadDesktopPackage
+      tags: [stripe]
+      summary: Download the licensed Electron desktop package (.zip) via X-License-Key header
+      security:
+        - LicenseKeyHeader: []
+      responses:
+        "200":
+          description: Desktop ZIP archive
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+
+  /stripe/checkout:
+    post:
+      operationId: createDesktopCheckout
+      tags: [stripe]
+      summary: Start a Stripe Checkout session for Satoshi Watch Desktop
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckoutInput"
+      responses:
+        "200":
+          description: Stripe Checkout URL and session ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutSession"
+
+components:
+  securitySchemes:
+    LicenseKeyHeader:
+      type: apiKey
+      in: header
+      name: X-License-Key
+      description: Paid Satoshi Watch lifetime license key (SW-PRO-XXXX-XXXX-XXXX)
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+
+    ReadinessStatus:
+      type: object
+      required: [status, database, desktopArtifactReady, stripeReady, timestamp]
+      properties:
+        status: { type: string }
+        database: { type: boolean }
+        desktopArtifactReady: { type: boolean }
+        stripeReady: { type: boolean }
+        timestamp: { type: number }
+
+    RecoverLicenseInput:
+      type: object
+      required: [email, receiptId]
+      properties:
+        email: { type: string }
+        receiptId: { type: string }
+
+    RecoverLicenseResponse:
+      type: object
+      required: [recovered]
+      properties:
+        recovered: { type: boolean }
+        licenseKey: { type: ["string", "null"] }
+        error: { type: ["string", "null"] }
+
+    PricePoint:
+      type: object
+      required: [timestamp, price]
+      properties:
+        timestamp: { type: number }
+        price: { type: number }
+
+    BtcSnapshot:
+      type: object
+      required: [price, change24hPct, change7dPct, change30dPct, high24h, low24h, ath, athChangePct, marketCap, volume24h, lastUpdated]
+      properties:
+        price: { type: number }
+        change24hPct: { type: number }
+        change7dPct: { type: number }
+        change30dPct: { type: number }
+        high24h: { type: number }
+        low24h: { type: number }
+        ath: { type: ["number", "null"] }
+        athChangePct: { type: ["number", "null"] }
+        marketCap: { type: ["number", "null"] }
+        volume24h: { type: ["number", "null"] }
+        lastUpdated: { type: number }
+        source: { type: string }
+
+    BtcChartResponse:
+      type: object
+      required: [timeframe, points]
+      properties:
+        timeframe: { type: string }
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/PricePoint"
+
+    BtcDailyResponse:
+      type: object
+      required: [days, points]
+      properties:
+        days: { type: integer }
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/PricePoint"
+
+    BtcSentiment:
+      type: object
+      required: [value, classification, previousValue, delta7d, timestamp]
+      properties:
+        value: { type: number }
+        classification: { type: string }
+        previousValue: { type: number }
+        delta7d: { type: number }
+        timestamp: { type: number }
+
+    ProjectedBlock:
+      type: object
+      required: [index, label, medianFee, minFee, maxFee, nTx, fillPct]
+      properties:
+        index: { type: integer }
+        label: { type: string }
+        medianFee: { type: ["number", "null"] }
+        minFee: { type: ["number", "null"] }
+        maxFee: { type: ["number", "null"] }
+        nTx: { type: integer }
+        fillPct: { type: number }
+
+    BtcMempoolFees:
+      type: object
+      required: [fastestFee, halfHourFee, hourFee, economyFee, minimumFee]
+      properties:
+        fastestFee: { type: number }
+        halfHourFee: { type: ["number", "null"] }
+        hourFee: { type: ["number", "null"] }
+        economyFee: { type: ["number", "null"] }
+        minimumFee: { type: ["number", "null"] }
+
+    BtcMempoolBacklog:
+      type: object
+      required: [count, vsizeMB, totalFeeBtc, lastUpdated]
+      properties:
+        count: { type: integer }
+        vsizeMB: { type: number }
+        totalFeeBtc: { type: number }
+        blockHeight: { type: integer }
+        nextBlocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectedBlock"
+        lastUpdated: { type: number }
+
+    BtcMempoolResponse:
+      type: object
+      required: [fees, backlog]
+      properties:
+        fees:
+          $ref: "#/components/schemas/BtcMempoolFees"
+        backlog:
+          $ref: "#/components/schemas/BtcMempoolBacklog"
+
+    ExchangeVenuePrice:
+      type: object
+      required: [name, pair, price]
+      properties:
+        name: { type: string }
+        pair: { type: string }
+        price: { type: number }
+
+    BtcSpreadResponse:
+      type: object
+      required: [venues, spreadUsd, spreadBps, coinbasePremiumUsd, coinbasePremiumBps, lastUpdated]
+      properties:
+        venues:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExchangeVenuePrice"
+        spreadUsd: { type: number }
+        spreadBps: { type: number }
+        coinbasePremiumUsd: { type: number }
+        coinbasePremiumBps: { type: number }
+        lastUpdated: { type: number }
+
+    DifficultyInfo:
+      type: object
+      required: [progressPct, estimatedChangePct, remainingBlocks, estimatedRetargetDate]
+      properties:
+        progressPct: { type: number }
+        estimatedChangePct: { type: number }
+        remainingBlocks: { type: integer }
+        estimatedRetargetDate: { type: number }
+
+    BtcNetworkResponse:
+      type: object
+      required: [blockHeight, circulatingSupplyBtc, maxSupplyBtc, supplyMinedPct, lastUpdated]
+      properties:
+        blockHeight: { type: integer }
+        circulatingSupplyBtc: { type: number }
+        maxSupplyBtc: { type: integer }
+        supplyMinedPct: { type: number }
+        hashrateEh: { type: ["number", "null"] }
+        difficulty:
+          anyOf:
+            - $ref: "#/components/schemas/DifficultyInfo"
+            - type: "null"
+        lastUpdated: { type: number }
+
+    BtcFxRates:
+      type: object
+      required: [USD, EUR, GBP, CAD, lastUpdated]
+      properties:
+        USD: { type: number }
+        EUR: { type: number }
+        GBP: { type: number }
+        CAD: { type: number }
+        lastUpdated: { type: number }
+
+    BtcPriceOnDate:
+      type: object
+      required: [date, price, source]
+      properties:
+        date: { type: string }
+        price: { type: number }
+        source: { type: string }
+
+    BtcAddressBalance:
+      type: object
+      required: [address, confirmedSats, unconfirmedSats, totalBtc, utxoCount, smallUtxoCount, txCount]
+      properties:
+        address: { type: string }
+        confirmedSats: { type: integer }
+        unconfirmedSats: { type: integer }
+        totalBtc: { type: number }
+        utxoCount: { type: integer }
+        smallUtxoCount: { type: integer }
+        txCount: { type: integer }
+
+    DesktopProduct:
+      type: object
+      required: [productId, name, priceId, unitAmount, currency]
+      properties:
+        productId: { type: string }
+        name: { type: string }
+        description: { type: ["string", "null"] }
+        priceId: { type: string }
+        unitAmount: { type: integer }
+        currency: { type: string }
+
+    DesktopLicenseStatus:
+      type: object
+      required: [licensed]
+      properties:
+        licensed: { type: boolean }
+        licenseKey: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+        createdAt: { type: ["string", "null"] }
+
+    CheckoutInput:
+      type: object
+      properties:
+        email: { type: string }
+
+    CheckoutSession:
+      type: object
+      required: [sessionId, url]
+      properties:
+        sessionId: { type: string }
+        url: { type: string }

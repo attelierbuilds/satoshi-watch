@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: satoshi_watch_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d satoshi_watch_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/satoshi_watch_test
+      SESSION_SECRET: ci-only-test-secret-not-for-production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify OpenAPI codegen is up to date
+        run: |
+          pnpm --filter @workspace/api-spec run codegen
+          git diff --exit-code lib/api-zod lib/api-client-react
+
+      - name: Run all unit and live PostgreSQL integration tests
+        run: pnpm test
+
+      - name: Typecheck monorepo
+        run: pnpm run typecheck
+
+      - name: Build desktop package & verify checksum
+        run: |
+          pnpm run build:desktop
+          cd generated-artifacts
+          sha256sum -c satoshi-watch-desktop.zip.sha256
+
+      - name: Build API server & Web app
+        run: |
+          pnpm --filter @workspace/api-server run build
+          PORT=5173 BASE_PATH=/ pnpm --filter @workspace/satoshi-watch run build
